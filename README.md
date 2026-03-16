@@ -2,6 +2,10 @@
 
 A browser-based FM (Frequency Modulation) synthesiser built as a single-file HTML application using the Web Audio API.
 
+### [Launch App](https://brendanjameslynskey.github.io/Synth_FM/)
+
+---
+
 ## Features
 
 ### Two Synthesis Modes
@@ -38,10 +42,6 @@ Electric Piano, FM Brass, Bell, Tubular Bell, FM Bass, Slap Bass, Organ, Strings
 
 - Real-time oscilloscope (time domain waveform)
 - Real-time FFT spectrum analyser
-
-## Usage
-
-Open `index.html` in any modern browser (Chrome, Firefox, Edge, Safari). Click anywhere or press a key to initialise the audio engine.
 
 ## Technical Details
 
