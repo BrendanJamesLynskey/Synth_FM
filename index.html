@@ -285,40 +285,82 @@
 
         /* Keyboard */
         .keyboard-area {
-            height:110px;
+            height:120px;
             background:#0c0c14;
-            border-top:1px solid var(--panel-border);
+            border-top:3px solid transparent;
+            border-image:linear-gradient(90deg, #1a1008, #3d2b14, #5a3d1a, #3d2b14, #1a1008) 1;
             position:relative; overflow:hidden;
+        }
+        .keyboard-area::after {
+            content:'';
+            position:absolute; bottom:0; left:0; right:0; height:8px;
+            background:linear-gradient(180deg, transparent, rgba(0,0,0,0.5));
+            pointer-events:none; z-index:10;
         }
         .keyboard {
             display:flex; height:100%; position:relative;
             padding:0 2px;
         }
         .key-white {
-            flex:1; background:linear-gradient(180deg,#e8e8ec,#d0d0d8);
-            border:1px solid #888; border-top:none;
-            border-radius:0 0 5px 5px;
+            flex:1;
+            background:linear-gradient(180deg, #f5f5f7 0%, #ececf0 40%, #e0e0e6 75%, #d4d4dc 100%);
+            border-right:1px solid rgba(0,0,0,0.12);
+            border-left:1px solid rgba(255,255,255,0.6);
+            border-bottom:1px solid #999;
+            border-top:none;
+            border-radius:0 0 6px 6px;
             cursor:pointer; position:relative; z-index:1;
-            transition:background 0.05s;
+            transition:all 0.05s ease;
             min-width:0;
+            box-shadow:
+                inset 0 -1px 2px rgba(0,0,0,0.08),
+                inset 0 1px 0 rgba(255,255,255,0.9),
+                0 2px 3px rgba(0,0,0,0.2),
+                0 4px 6px rgba(0,0,0,0.1);
+            margin-right:1px;
         }
-        .key-white:hover { background:linear-gradient(180deg,#f0f0f4,#dddde4); }
-        .key-white.active { background:linear-gradient(180deg,var(--accent-3),var(--accent-1)); }
+        .key-white:hover {
+            background:linear-gradient(180deg, #ffffff 0%, #f4f4f8 40%, #e8e8ee 75%, #dddde4 100%);
+        }
+        .key-white.active {
+            background:linear-gradient(180deg, var(--accent-3), var(--accent-1));
+            transform:translateY(2px);
+            box-shadow:
+                0 0 12px var(--glow-1),
+                0 0 24px rgba(74,143,255,0.2),
+                inset 0 -1px 2px rgba(0,0,0,0.15);
+        }
         .key-white .key-label {
             position:absolute; bottom:4px; left:50%; transform:translateX(-50%);
             font-family:'JetBrains Mono',monospace; font-size:0.55rem;
             color:#666; pointer-events:none;
         }
         .key-black {
-            width:3.2%; height:62%;
-            background:linear-gradient(180deg,#222,#111);
+            width:2.8%; height:62%;
+            background:linear-gradient(180deg, #3a3a3a 0%, #222 15%, #181818 50%, #0e0e0e 100%);
             border:1px solid #000; border-top:none;
             border-radius:0 0 4px 4px;
             position:absolute; top:0; z-index:2;
-            cursor:pointer; transition:background 0.05s;
+            cursor:pointer;
+            transition:all 0.05s ease;
+            box-shadow:
+                inset 0 1px 3px rgba(255,255,255,0.12),
+                0 3px 4px rgba(0,0,0,0.5),
+                0 5px 8px rgba(0,0,0,0.3),
+                -1px 0 2px rgba(0,0,0,0.4),
+                1px 0 2px rgba(0,0,0,0.4);
         }
-        .key-black:hover { background:linear-gradient(180deg,#333,#1a1a1a); }
-        .key-black.active { background:linear-gradient(180deg,var(--accent-2),#4a3abc); }
+        .key-black:hover {
+            background:linear-gradient(180deg, #4a4a4a 0%, #2c2c2c 15%, #1e1e1e 50%, #141414 100%);
+        }
+        .key-black.active {
+            background:linear-gradient(180deg, var(--accent-2), #4a3abc);
+            transform:translateY(2px);
+            box-shadow:
+                0 0 10px rgba(108,92,231,0.5),
+                0 0 20px rgba(108,92,231,0.25),
+                inset 0 1px 2px rgba(255,255,255,0.1);
+        }
 
         .hidden { display:none !important; }
 
@@ -399,7 +441,11 @@ let twoOp = {
     cmRatio: 1,
     modIndex: 5,
     carrierRatio: 1,
-    modRatio: 1
+    modRatio: 1,
+    attack: 0.01,
+    decay: 0.3,
+    sustain: 0.7,
+    release: 0.3
 };
 
 // 4-op params - per operator
@@ -434,6 +480,7 @@ const algorithms = [
 function initAudio() {
     if (audioCtx) return;
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    audioCtx.resume();
     masterGain = audioCtx.createGain();
     masterGain.gain.value = 0.7;
     analyser = audioCtx.createAnalyser();
@@ -447,6 +494,7 @@ function initAudio() {
 
 function noteOn(midiNote, velocity = 0.8) {
     initAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     if (activeVoices[midiNote]) {
         activeVoices[midiNote].stop();
         delete activeVoices[midiNote];
@@ -476,7 +524,7 @@ function noteOff(midiNote) {
     if (activeVoices[midiNote]) {
         activeVoices[midiNote].release();
         const v = activeVoices[midiNote];
-        const releaseTime = currentMode === '2op' ? 0.4 : Math.max(
+        const releaseTime = currentMode === '2op' ? twoOp.release : Math.max(
             operators[0].release, operators[1].release,
             operators[2].release, operators[3].release
         );
@@ -515,10 +563,10 @@ function create2OpVoice(freq, velocity) {
     const outGain = audioCtx.createGain();
     outGain.gain.value = 0;
 
-    // Envelope
+    // Envelope (ADSR from twoOp params)
     outGain.gain.setValueAtTime(0, t);
-    outGain.gain.linearRampToValueAtTime(velocity * 0.4, t + 0.01);
-    outGain.gain.linearRampToValueAtTime(velocity * 0.3, t + 0.3);
+    outGain.gain.linearRampToValueAtTime(velocity * 0.4, t + Math.max(twoOp.attack, 0.003));
+    outGain.gain.linearRampToValueAtTime(velocity * 0.4 * twoOp.sustain, t + twoOp.attack + twoOp.decay);
 
     // Connect: mod -> carrier.frequency, carrier -> out -> master
     modOsc.connect(modGain);
@@ -534,7 +582,7 @@ function create2OpVoice(freq, velocity) {
             const now = audioCtx.currentTime;
             outGain.gain.cancelScheduledValues(now);
             outGain.gain.setValueAtTime(outGain.gain.value, now);
-            outGain.gain.linearRampToValueAtTime(0, now + 0.4);
+            outGain.gain.linearRampToValueAtTime(0, now + twoOp.release);
         },
         stop() {
             try { modOsc.stop(); carrierOsc.stop(); } catch(e) {}
@@ -933,6 +981,20 @@ function build2OpPanel(container) {
     `;
     panel.appendChild(ratioSec);
 
+    // ADSR Envelope section
+    const envSec = document.createElement('div');
+    envSec.className = 'two-op-section';
+    envSec.style.flex = '1';
+    envSec.innerHTML = `
+        <div class="two-op-title">Envelope</div>
+        ${makeSlider('twoop-attack', 'Atk', twoOp.attack, 0.001, 2, 0.001, 'op1')}
+        ${makeSlider('twoop-decay', 'Dec', twoOp.decay, 0.01, 3, 0.01, 'op1')}
+        ${makeSlider('twoop-sustain', 'Sus', twoOp.sustain, 0, 1, 0.01, 'op1')}
+        ${makeSlider('twoop-release', 'Rel', twoOp.release, 0.01, 4, 0.01, 'op1')}
+        <canvas class="env-display" id="envCanvas2op" width="200" height="60"></canvas>
+    `;
+    panel.appendChild(envSec);
+
     container.appendChild(panel);
 
     // Set up ratio presets
@@ -963,6 +1025,11 @@ function build2OpPanel(container) {
         wireSlider('carrier-ratio', v => { twoOp.carrierRatio = v; });
         wireSlider('mod-ratio', v => { twoOp.modRatio = v; });
         wireSlider('mod-index', v => { twoOp.modIndex = v; });
+        wireSlider('twoop-attack', v => { twoOp.attack = v; drawTwoOpEnvelope(); });
+        wireSlider('twoop-decay', v => { twoOp.decay = v; drawTwoOpEnvelope(); });
+        wireSlider('twoop-sustain', v => { twoOp.sustain = v; drawTwoOpEnvelope(); });
+        wireSlider('twoop-release', v => { twoOp.release = v; drawTwoOpEnvelope(); });
+        drawTwoOpEnvelope();
     }, 0);
 }
 
@@ -1103,6 +1170,55 @@ function drawEnvelope(opIdx) {
     // Breakpoints
     for (let i = 1; i < points.length - 1; i++) {
         ctx.fillStyle = colors[opIdx];
+        ctx.beginPath();
+        ctx.arc(points[i].x, points[i].y, 3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+function drawTwoOpEnvelope() {
+    const canvas = document.getElementById('envCanvas2op');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    const color = '#4a8fff';
+
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(0, 0, w, h);
+
+    const totalTime = twoOp.attack + twoOp.decay + 0.3 + twoOp.release;
+    const scale = w / totalTime;
+    const pad = 4;
+
+    const points = [
+        { x: 0, y: h - pad },
+        { x: twoOp.attack * scale, y: pad },
+        { x: (twoOp.attack + twoOp.decay) * scale, y: pad + (h - 2*pad) * (1 - twoOp.sustain) },
+        { x: (twoOp.attack + twoOp.decay + 0.3) * scale, y: pad + (h - 2*pad) * (1 - twoOp.sustain) },
+        { x: w, y: h - pad }
+    ];
+
+    ctx.fillStyle = color + '15';
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+    ctx.lineTo(w, h - pad);
+    ctx.lineTo(0, h - pad);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 4;
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    for (let i = 1; i < points.length - 1; i++) {
+        ctx.fillStyle = color;
         ctx.beginPath();
         ctx.arc(points[i].x, points[i].y, 3, 0, Math.PI * 2);
         ctx.fill();
