@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FM Synthesis — Frequency Modulation Synthesiser</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --panel: #101018;
+            --panel-border: rgba(100,140,255,0.12);
+            --accent-1: #4a8fff;
+            --accent-2: #6c5ce7;
+            --accent-3: #74b9ff;
+            --accent-4: #a29bfe;
+            --accent-5: #2d4a8a;
+            --accent-warm: #ff7675;
+            --accent-green: #55efc4;
+            --text: #e0e4f0;
+            --text-dim: rgba(224,228,240,0.5);
+            --text-muted: rgba(224,228,240,0.25);
+            --glow-1: rgba(74,143,255,0.3);
+            --glow-2: rgba(108,92,231,0.2);
+            --op1: #4a8fff;
+            --op2: #ff7675;
+            --op3: #55efc4;
+            --op4: #fdcb6e;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family:'DM Sans',sans-serif;
+            background:var(--bg);
+            color:var(--text);
+            min-height:100vh;
+            overflow-x:hidden;
+            user-select:none;
+        }
+        ::-webkit-scrollbar { width:5px; }
+        ::-webkit-scrollbar-track { background:transparent; }
+        ::-webkit-scrollbar-thumb { background:var(--accent-5); border-radius:3px; }
+
+        /* Header */
+        .header {
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            padding:10px 20px;
+            border-bottom:1px solid var(--panel-border);
+            background:var(--panel);
+        }
+        .header-left { display:flex; align-items:center; gap:14px; }
+        .logo {
+            font-size:1.3rem;
+            font-weight:700;
+            background:linear-gradient(135deg,var(--accent-3),var(--accent-1),var(--accent-2));
+            -webkit-background-clip:text;
+            -webkit-text-fill-color:transparent;
+            background-clip:text;
+        }
+        .logo-sub {
+            font-family:'JetBrains Mono',monospace;
+            font-size:0.75rem;
+            color:var(--text-muted);
+            letter-spacing:0.15em;
+            text-transform:uppercase;
+        }
+        .header-right { display:flex; align-items:center; gap:10px; }
+        .preset-select {
+            background:rgba(74,143,255,0.08);
+            border:1px solid var(--panel-border);
+            color:var(--text);
+            padding:6px 12px;
+            border-radius:6px;
+            font-family:'JetBrains Mono',monospace;
+            font-size:0.85rem;
+            cursor:pointer;
+            min-width:200px;
+        }
+        .preset-select option { background:var(--panel); color:var(--text); }
+        .mode-btn {
+            background:rgba(74,143,255,0.08);
+            border:1px solid var(--panel-border);
+            color:var(--text-dim);
+            padding:7px 14px;
+            border-radius:6px;
+            font-family:'JetBrains Mono',monospace;
+            font-size:0.82rem;
+            cursor:pointer;
+            transition:all 0.2s;
+            letter-spacing:0.05em;
+        }
+        .mode-btn:hover { background:rgba(74,143,255,0.15); color:var(--text); }
+        .mode-btn.active {
+            background:var(--accent-1);
+            color:#000;
+            border-color:var(--accent-1);
+        }
+        .master-vol {
+            display:flex; align-items:center; gap:6px;
+            font-family:'JetBrains Mono',monospace;
+            font-size:0.75rem; color:var(--text-dim);
+        }
+        .master-vol input[type=range] {
+            width:80px; accent-color:var(--accent-1);
+        }
+
+        /* Main layout */
+        .main {
+            display:grid;
+            grid-template-columns:1fr;
+            grid-template-rows:auto 1fr auto;
+            height:calc(100vh - 45px);
+        }
+
+        /* Top row: vis + algorithm */
+        .top-row {
+            display:grid;
+            grid-template-columns:1fr 1fr 240px;
+            height:200px;
+            border-bottom:1px solid var(--panel-border);
+        }
+        .vis-panel {
+            position:relative;
+            background:#08080e;
+            border-right:1px solid var(--panel-border);
+        }
+        .vis-panel canvas { width:100%; height:100%; display:block; }
+        .vis-label {
+            position:absolute; top:8px; left:10px;
+            font-family:'JetBrains Mono',monospace;
+            font-size:0.7rem; color:var(--text-muted);
+            letter-spacing:0.1em; text-transform:uppercase;
+        }
+        .algo-panel {
+            background:var(--panel);
+            padding:10px;
+            overflow-y:auto;
+        }
+        .algo-panel-title {
+            font-family:'JetBrains Mono',monospace;
+            font-size:0.7rem; color:var(--accent-3);
+            letter-spacing:0.1em; text-transform:uppercase;
+            margin-bottom:8px;
+        }
+        .algo-grid {
+            display:grid;
+            grid-template-columns:1fr 1fr;
+            gap:6px;
+        }
+        .algo-card {
+            background:rgba(74,143,255,0.04);
+            border:1px solid var(--panel-border);
+            border-radius:6px;
+            padding:4px;
+            cursor:pointer;
+            transition:all 0.2s;
+            text-align:center;
+        }
+        .algo-card:hover { border-color:var(--accent-1); background:rgba(74,143,255,0.08); }
+        .algo-card.active {
+            border-color:var(--accent-1);
+            background:rgba(74,143,255,0.12);
+            box-shadow:0 0 12px var(--glow-1);
+        }
+        .algo-card svg { width:100%; height:60px; }
+        .algo-card-label {
+            font-family:'JetBrains Mono',monospace;
+            font-size:0.65rem; color:var(--text-muted);
+        }
+
+        /* Middle: operators */
+        .operators-row {
+            display:flex;
+            overflow-x:auto;
+            background:var(--panel);
+            border-bottom:1px solid var(--panel-border);
+        }
+        .op-panel {
+            flex:1;
+            min-width:220px;
+            padding:12px;
+            border-right:1px solid var(--panel-border);
+        }
+        .op-panel:last-child { border-right:none; }
+        .op-header {
+            display:flex; align-items:center; justify-content:space-between;
+            margin-bottom:10px;
+        }
+        .op-title {
+            font-family:'JetBrains Mono',monospace;
+            font-size:0.85rem; font-weight:600;
+            letter-spacing:0.08em;
+        }
+        .op-title.op1 { color:var(--op1); }
+        .op-title.op2 { color:var(--op2); }
+        .op-title.op3 { color:var(--op3); }
+        .op-title.op4 { color:var(--op4); }
+        .op-toggle {
+            width:36px; height:18px; border-radius:9px;
+            background:rgba(255,255,255,0.1); border:none;
+            cursor:pointer; position:relative; transition:all 0.2s;
+        }
+        .op-toggle.active { background:var(--accent-1); }
+        .op-toggle::after {
+            content:''; position:absolute; top:2px; left:2px;
+            width:14px; height:14px; border-radius:50%;
+            background:white; transition:all 0.2s;
+        }
+        .op-toggle.active::after { left:20px; }
+
+        .param-row {
+            display:flex; align-items:center; gap:8px;
+            margin-bottom:6px;
+        }
+        .param-label {
+            font-family:'JetBrains Mono',monospace;
+            font-size:0.7rem; color:var(--text-dim);
+            width:55px; text-align:right; flex-shrink:0;
+        }
+        .param-slider {
+            flex:1;
+            -webkit-appearance:none; appearance:none;
+            height:4px; border-radius:2px;
+            background:rgba(255,255,255,0.08);
+            outline:none;
+        }
+        .param-slider::-webkit-slider-thumb {
+            -webkit-appearance:none; appearance:none;
+            width:14px; height:14px; border-radius:50%;
+            background:var(--accent-1); cursor:pointer;
+            border:2px solid var(--bg);
+        }
+        .param-slider.op1::-webkit-slider-thumb { background:var(--op1); }
+        .param-slider.op2::-webkit-slider-thumb { background:var(--op2); }
+        .param-slider.op3::-webkit-slider-thumb { background:var(--op3); }
+        .param-slider.op4::-webkit-slider-thumb { background:var(--op4); }
+        .param-value {
+            font-family:'JetBrains Mono',monospace;
+            font-size:0.7rem; color:var(--text-dim);
+            width:40px; text-align:left; flex-shrink:0;
+        }
+
+        /* Envelope display */
+        .env-display {
+            width:100%; height:60px;
+            background:rgba(0,0,0,0.3);
+            border-radius:4px;
+            margin-top:6px;
+            cursor:crosshair;
+            border:1px solid var(--panel-border);
+        }
+
+        /* 2-op mode panel */
+        .two-op-panel {
+            display:flex; flex-direction:column;
+            padding:16px; gap:12px;
+        }
+        .two-op-section {
+            background:rgba(74,143,255,0.04);
+            border:1px solid var(--panel-border);
+            border-radius:8px;
+            padding:14px;
+        }
+        .two-op-title {
+            font-family:'JetBrains Mono',monospace;
+            font-size:0.8rem; color:var(--accent-3);
+            letter-spacing:0.1em; text-transform:uppercase;
+            margin-bottom:10px;
+        }
+        .ratio-presets {
+            display:flex; flex-wrap:wrap; gap:4px; margin-top:6px;
+        }
+        .ratio-btn {
+            background:rgba(74,143,255,0.08);
+            border:1px solid var(--panel-border);
+            color:var(--text-dim); padding:3px 8px;
+            border-radius:4px; font-family:'JetBrains Mono',monospace;
+            font-size:0.7rem; cursor:pointer; transition:all 0.15s;
+        }
+        .ratio-btn:hover { border-color:var(--accent-1); color:var(--text); }
+        .ratio-btn.active { background:var(--accent-1); color:#000; border-color:var(--accent-1); }
+
+        /* Keyboard */
+        .keyboard-area {
+            height:110px;
+            background:#0c0c14;
+            border-top:1px solid var(--panel-border);
+            position:relative; overflow:hidden;
+        }
+        .keyboard {
+            display:flex; height:100%; position:relative;
+            padding:0 2px;
+        }
+        .key-white {
+            flex:1; background:linear-gradient(180deg,#e8e8ec,#d0d0d8);
+            border:1px solid #888; border-top:none;
+            border-radius:0 0 5px 5px;
+            cursor:pointer; position:relative; z-index:1;
+            transition:background 0.05s;
+            min-width:0;
+        }
+        .key-white:hover { background:linear-gradient(180deg,#f0f0f4,#dddde4); }
+        .key-white.active { background:linear-gradient(180deg,var(--accent-3),var(--accent-1)); }
+        .key-white .key-label {
+            position:absolute; bottom:4px; left:50%; transform:translateX(-50%);
+            font-family:'JetBrains Mono',monospace; font-size:0.55rem;
+            color:#666; pointer-events:none;
+        }
+        .key-black {
+            width:3.2%; height:62%;
+            background:linear-gradient(180deg,#222,#111);
+            border:1px solid #000; border-top:none;
+            border-radius:0 0 4px 4px;
+            position:absolute; top:0; z-index:2;
+            cursor:pointer; transition:background 0.05s;
+        }
+        .key-black:hover { background:linear-gradient(180deg,#333,#1a1a1a); }
+        .key-black.active { background:linear-gradient(180deg,var(--accent-2),#4a3abc); }
+
+        .hidden { display:none !important; }
+
+        /* Info bar */
+        .info-bar {
+            position:absolute; bottom:4px; right:10px;
+            font-family:'JetBrains Mono',monospace;
+            font-size:0.65rem; color:var(--text-muted);
+            z-index:10;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+    <div class="header-left">
+        <div>
+            <div class="logo">FM Synthesis</div>
+            <div class="logo-sub">Frequency Modulation</div>
+        </div>
+    </div>
+    <div class="header-right">
+        <select class="preset-select" id="presetSelect">
+            <option value="">-- Select Preset --</option>
+        </select>
+        <button class="mode-btn active" id="btn2op" onclick="setMode('2op')">2-OP</button>
+        <button class="mode-btn" id="btn4op" onclick="setMode('4op')">4-OP</button>
+        <div class="master-vol">
+            <span>VOL</span>
+            <input type="range" id="masterVol" min="0" max="100" value="70">
+        </div>
+    </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+    <!-- Top: Visualisation + Algorithm -->
+    <div class="top-row">
+        <div class="vis-panel" id="scopePanel">
+            <span class="vis-label">Oscilloscope</span>
+            <canvas id="scopeCanvas"></canvas>
+        </div>
+        <div class="vis-panel" id="fftPanel">
+            <span class="vis-label">Spectrum</span>
+            <canvas id="fftCanvas"></canvas>
+        </div>
+        <div class="algo-panel" id="algoPanel">
+            <div class="algo-panel-title">Algorithm</div>
+            <div class="algo-grid" id="algoGrid"></div>
+        </div>
+    </div>
+
+    <!-- Middle: Operator controls -->
+    <div class="operators-row" id="operatorsRow"></div>
+
+    <!-- Keyboard -->
+    <div class="keyboard-area">
+        <div class="keyboard" id="keyboard"></div>
+        <div class="info-bar">Z-M lower / Q-P upper | Polyphony: 8 voices</div>
+    </div>
+</div>
+
+<script>
+// ==================== FM SYNTHESIS ENGINE ====================
+
+let audioCtx = null;
+let masterGain = null;
+let analyser = null;
+let currentMode = '2op';
+let currentAlgorithm = 0;
+let activeVoices = {};
+let maxPolyphony = 8;
+
+// 2-op params
+let twoOp = {
+    carrierFreq: 261.63,
+    cmRatio: 1,
+    modIndex: 5,
+    carrierRatio: 1,
+    modRatio: 1
+};
+
+// 4-op params - per operator
+let operators = [
+    { enabled:true, ratio:1.0, level:1.0, detune:0, feedback:0, attack:0.01, decay:0.3, sustain:0.7, release:0.3, fixed:false, fixedFreq:440 },
+    { enabled:true, ratio:1.0, level:0.8, detune:0, feedback:0, attack:0.01, decay:0.4, sustain:0.5, release:0.4, fixed:false, fixedFreq:440 },
+    { enabled:true, ratio:2.0, level:0.6, detune:0, feedback:0, attack:0.01, decay:0.5, sustain:0.3, release:0.5, fixed:false, fixedFreq:440 },
+    { enabled:true, ratio:3.0, level:0.5, detune:0, feedback:0, attack:0.01, decay:0.6, sustain:0.2, release:0.6, fixed:false, fixedFreq:440 }
+];
+
+// 8 DX7-style algorithms
+// Each defines connections: { carriers:[], modulators:{ opIdx: [list of modulators] } }
+const algorithms = [
+    // 0: Chain 4->3->2->1 (serial)
+    { name:'1: Serial', carriers:[0], mods:{ 0:[1], 1:[2], 2:[3] } },
+    // 1: 3->2->1, 4->1
+    { name:'2: Branch', carriers:[0], mods:{ 0:[1,3], 1:[2] } },
+    // 2: 4->3->1, 2->1
+    { name:'3: Y-Mix', carriers:[0], mods:{ 0:[1,2], 2:[3] } },
+    // 3: (4->3)->2->1, 4 feeds back
+    { name:'4: Stack', carriers:[0], mods:{ 0:[1], 1:[2,3] } },
+    // 4: 4->3, 2->1 (two pairs)
+    { name:'5: Twin', carriers:[0,2], mods:{ 0:[1], 2:[3] } },
+    // 5: 4->1, 4->2, 4->3 (one mod, three carriers)
+    { name:'6: Hub', carriers:[0,1,2], mods:{ 0:[3], 1:[3], 2:[3] } },
+    // 6: 3->1, 4->2 (two independent pairs + two carriers)
+    { name:'7: Dual', carriers:[0,1], mods:{ 0:[2], 1:[3] } },
+    // 7: All parallel (additive)
+    { name:'8: Parallel', carriers:[0,1,2,3], mods:{} }
+];
+
+function initAudio() {
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.7;
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 2048;
+    masterGain.connect(analyser);
+    analyser.connect(audioCtx.destination);
+    startVisualisation();
+}
+
+// ==================== VOICE MANAGEMENT ====================
+
+function noteOn(midiNote, velocity = 0.8) {
+    initAudio();
+    if (activeVoices[midiNote]) {
+        activeVoices[midiNote].stop();
+        delete activeVoices[midiNote];
+    }
+
+    // Enforce polyphony
+    const keys = Object.keys(activeVoices);
+    if (keys.length >= maxPolyphony) {
+        const oldest = keys[0];
+        activeVoices[oldest].stop();
+        delete activeVoices[oldest];
+        setKeyActive(parseInt(oldest), false);
+    }
+
+    const freq = 440 * Math.pow(2, (midiNote - 69) / 12);
+    let voice;
+    if (currentMode === '2op') {
+        voice = create2OpVoice(freq, velocity);
+    } else {
+        voice = create4OpVoice(freq, velocity);
+    }
+    activeVoices[midiNote] = voice;
+    setKeyActive(midiNote, true);
+}
+
+function noteOff(midiNote) {
+    if (activeVoices[midiNote]) {
+        activeVoices[midiNote].release();
+        const v = activeVoices[midiNote];
+        const releaseTime = currentMode === '2op' ? 0.4 : Math.max(
+            operators[0].release, operators[1].release,
+            operators[2].release, operators[3].release
+        );
+        setTimeout(() => {
+            if (activeVoices[midiNote] === v) {
+                v.stop();
+                delete activeVoices[midiNote];
+            }
+        }, (releaseTime + 0.1) * 1000);
+    }
+    setKeyActive(midiNote, false);
+}
+
+// ==================== 2-OPERATOR VOICE ====================
+
+function create2OpVoice(freq, velocity) {
+    const t = audioCtx.currentTime;
+    const carrierFreq = freq * twoOp.carrierRatio;
+    const modFreq = freq * twoOp.modRatio;
+    const modAmp = modFreq * twoOp.modIndex;
+
+    // Modulator
+    const modOsc = audioCtx.createOscillator();
+    modOsc.type = 'sine';
+    modOsc.frequency.value = modFreq;
+
+    const modGain = audioCtx.createGain();
+    modGain.gain.value = modAmp * velocity;
+
+    // Carrier
+    const carrierOsc = audioCtx.createOscillator();
+    carrierOsc.type = 'sine';
+    carrierOsc.frequency.value = carrierFreq;
+
+    // Output
+    const outGain = audioCtx.createGain();
+    outGain.gain.value = 0;
+
+    // Envelope
+    outGain.gain.setValueAtTime(0, t);
+    outGain.gain.linearRampToValueAtTime(velocity * 0.4, t + 0.01);
+    outGain.gain.linearRampToValueAtTime(velocity * 0.3, t + 0.3);
+
+    // Connect: mod -> carrier.frequency, carrier -> out -> master
+    modOsc.connect(modGain);
+    modGain.connect(carrierOsc.frequency);
+    carrierOsc.connect(outGain);
+    outGain.connect(masterGain);
+
+    modOsc.start(t);
+    carrierOsc.start(t);
+
+    return {
+        release() {
+            const now = audioCtx.currentTime;
+            outGain.gain.cancelScheduledValues(now);
+            outGain.gain.setValueAtTime(outGain.gain.value, now);
+            outGain.gain.linearRampToValueAtTime(0, now + 0.4);
+        },
+        stop() {
+            try { modOsc.stop(); carrierOsc.stop(); } catch(e) {}
+            try { outGain.disconnect(); } catch(e) {}
+        }
+    };
+}
+
+// ==================== 4-OPERATOR VOICE ====================
+
+function create4OpVoice(freq, velocity) {
+    const t = audioCtx.currentTime;
+    const algo = algorithms[currentAlgorithm];
+    const oscs = [];
+    const gains = [];
+    const envGains = [];
+
+    // Create oscillators and gains for each operator
+    for (let i = 0; i < 4; i++) {
+        const op = operators[i];
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sine';
+        const opFreq = op.fixed ? op.fixedFreq : freq * op.ratio;
+        osc.frequency.value = opFreq;
+        osc.detune.value = op.detune;
+
+        const gain = audioCtx.createGain();
+        gain.gain.value = op.enabled ? opFreq * op.level * velocity : 0;
+
+        const envGain = audioCtx.createGain();
+        envGain.gain.value = 0;
+
+        // Apply ADSR envelope
+        if (op.enabled) {
+            envGain.gain.setValueAtTime(0, t);
+            envGain.gain.linearRampToValueAtTime(velocity * 0.35, t + Math.max(op.attack, 0.003));
+            envGain.gain.linearRampToValueAtTime(velocity * 0.35 * op.sustain, t + op.attack + op.decay);
+        }
+
+        osc.connect(gain);
+        oscs.push(osc);
+        gains.push(gain);
+        envGains.push(envGain);
+    }
+
+    // Handle feedback
+    for (let i = 0; i < 4; i++) {
+        if (operators[i].feedback > 0) {
+            const fbGain = audioCtx.createGain();
+            fbGain.gain.value = operators[i].feedback * 300;
+            oscs[i].connect(fbGain);
+            fbGain.connect(oscs[i].frequency);
+        }
+    }
+
+    // Connect based on algorithm
+    // Carriers go through envelope to output
+    // Modulators connect to carrier/other mod frequency
+
+    // First wire modulators
+    for (const [targetStr, modList] of Object.entries(algo.mods)) {
+        const target = parseInt(targetStr);
+        for (const modIdx of modList) {
+            gains[modIdx].connect(oscs[target].frequency);
+        }
+    }
+
+    // Wire carriers to output
+    for (const carrierIdx of algo.carriers) {
+        const envG = envGains[carrierIdx];
+        oscs[carrierIdx].connect(envG);
+        envG.connect(masterGain);
+    }
+
+    // For modulators that are NOT carriers, connect osc -> gain (already done)
+    // but we also need their envelopes to control the modulation depth
+    for (let i = 0; i < 4; i++) {
+        if (!algo.carriers.includes(i)) {
+            // modulator: apply envelope to gain amount
+            const op = operators[i];
+            if (op.enabled) {
+                const opFreq = op.fixed ? op.fixedFreq : freq * op.ratio;
+                const peak = opFreq * op.level * velocity;
+                gains[i].gain.setValueAtTime(0, t);
+                gains[i].gain.linearRampToValueAtTime(peak, t + Math.max(op.attack, 0.003));
+                gains[i].gain.linearRampToValueAtTime(peak * op.sustain, t + op.attack + op.decay);
+            }
+        }
+    }
+
+    // Start all oscillators
+    for (const osc of oscs) osc.start(t);
+
+    return {
+        release() {
+            const now = audioCtx.currentTime;
+            for (let i = 0; i < 4; i++) {
+                const op = operators[i];
+                if (algo.carriers.includes(i)) {
+                    envGains[i].gain.cancelScheduledValues(now);
+                    envGains[i].gain.setValueAtTime(envGains[i].gain.value, now);
+                    envGains[i].gain.linearRampToValueAtTime(0, now + op.release);
+                } else {
+                    gains[i].gain.cancelScheduledValues(now);
+                    gains[i].gain.setValueAtTime(gains[i].gain.value, now);
+                    gains[i].gain.linearRampToValueAtTime(0, now + op.release);
+                }
+            }
+        },
+        stop() {
+            for (const osc of oscs) { try { osc.stop(); } catch(e) {} }
+            for (const g of envGains) { try { g.disconnect(); } catch(e) {} }
+            for (const g of gains) { try { g.disconnect(); } catch(e) {} }
+        }
+    };
+}
+
+// ==================== VISUALISATION ====================
+
+let animFrame = null;
+function startVisualisation() {
+    if (animFrame) return;
+    const scopeCanvas = document.getElementById('scopeCanvas');
+    const fftCanvas = document.getElementById('fftCanvas');
+    const scopeCtx = scopeCanvas.getContext('2d');
+    const fftCtx = fftCanvas.getContext('2d');
+
+    function resize() {
+        const sp = scopeCanvas.parentElement;
+        scopeCanvas.width = sp.clientWidth;
+        scopeCanvas.height = sp.clientHeight;
+        const fp = fftCanvas.parentElement;
+        fftCanvas.width = fp.clientWidth;
+        fftCanvas.height = fp.clientHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    const bufferLength = analyser.frequencyBinCount;
+    const timeDomain = new Uint8Array(bufferLength);
+    const freqDomain = new Uint8Array(bufferLength);
+
+    function draw() {
+        animFrame = requestAnimationFrame(draw);
+        analyser.getByteTimeDomainData(timeDomain);
+        analyser.getByteFrequencyData(freqDomain);
+
+        // Scope
+        const sw = scopeCanvas.width, sh = scopeCanvas.height;
+        scopeCtx.fillStyle = '#08080e';
+        scopeCtx.fillRect(0, 0, sw, sh);
+
+        // Grid
+        scopeCtx.strokeStyle = 'rgba(74,143,255,0.06)';
+        scopeCtx.lineWidth = 1;
+        for (let i = 0; i < 5; i++) {
+            const y = (sh / 4) * i;
+            scopeCtx.beginPath(); scopeCtx.moveTo(0, y); scopeCtx.lineTo(sw, y); scopeCtx.stroke();
+        }
+        for (let i = 0; i < 9; i++) {
+            const x = (sw / 8) * i;
+            scopeCtx.beginPath(); scopeCtx.moveTo(x, 0); scopeCtx.lineTo(x, sh); scopeCtx.stroke();
+        }
+
+        // Centre line
+        scopeCtx.strokeStyle = 'rgba(74,143,255,0.12)';
+        scopeCtx.beginPath(); scopeCtx.moveTo(0, sh/2); scopeCtx.lineTo(sw, sh/2); scopeCtx.stroke();
+
+        // Waveform
+        scopeCtx.strokeStyle = 'rgba(74,143,255,0.8)';
+        scopeCtx.lineWidth = 1.5;
+        scopeCtx.shadowColor = 'rgba(74,143,255,0.4)';
+        scopeCtx.shadowBlur = 6;
+        scopeCtx.beginPath();
+        const sliceWidth = sw / bufferLength;
+        let x = 0;
+        for (let i = 0; i < bufferLength; i++) {
+            const v = timeDomain[i] / 128.0;
+            const y = (v * sh) / 2;
+            if (i === 0) scopeCtx.moveTo(x, y);
+            else scopeCtx.lineTo(x, y);
+            x += sliceWidth;
+        }
+        scopeCtx.stroke();
+        scopeCtx.shadowBlur = 0;
+
+        // FFT
+        const fw = fftCanvas.width, fh = fftCanvas.height;
+        fftCtx.fillStyle = '#08080e';
+        fftCtx.fillRect(0, 0, fw, fh);
+
+        // Grid
+        fftCtx.strokeStyle = 'rgba(108,92,231,0.06)';
+        fftCtx.lineWidth = 1;
+        for (let i = 0; i < 5; i++) {
+            const y = (fh / 4) * i;
+            fftCtx.beginPath(); fftCtx.moveTo(0, y); fftCtx.lineTo(fw, y); fftCtx.stroke();
+        }
+
+        // Bars
+        const barCount = 128;
+        const barW = fw / barCount;
+        for (let i = 0; i < barCount; i++) {
+            const idx = Math.floor(i * bufferLength / barCount);
+            const val = freqDomain[idx] / 255;
+            const barH = val * fh * 0.9;
+            const hue = 230 + val * 40;
+            fftCtx.fillStyle = `hsla(${hue},70%,${50+val*30}%,0.7)`;
+            fftCtx.fillRect(i * barW, fh - barH, barW - 1, barH);
+        }
+    }
+    draw();
+}
+
+// ==================== ALGORITHM SVG DRAWING ====================
+
+function createAlgoSVG(algoIdx) {
+    const algo = algorithms[algoIdx];
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 100 60');
+    svg.setAttribute('width', '100%');
+    svg.setAttribute('height', '60');
+
+    const opColors = ['#4a8fff','#ff7675','#55efc4','#fdcb6e'];
+    const opLabels = ['1','2','3','4'];
+
+    // Position operators based on algorithm
+    const positions = getAlgoPositions(algoIdx);
+
+    // Draw connections
+    for (const [targetStr, modList] of Object.entries(algo.mods)) {
+        const target = parseInt(targetStr);
+        for (const modIdx of modList) {
+            const from = positions[modIdx];
+            const to = positions[target];
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', from.x);
+            line.setAttribute('y1', from.y);
+            line.setAttribute('x2', to.x);
+            line.setAttribute('y2', to.y);
+            line.setAttribute('stroke', 'rgba(255,255,255,0.3)');
+            line.setAttribute('stroke-width', '1');
+            // Arrow
+            const angle = Math.atan2(to.y - from.y, to.x - from.x);
+            const ax = to.x - Math.cos(angle) * 8;
+            const ay = to.y - Math.sin(angle) * 8;
+            line.setAttribute('x2', ax);
+            line.setAttribute('y2', ay);
+            svg.appendChild(line);
+
+            // Arrowhead
+            const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+            const a1x = ax - 3*Math.cos(angle - 0.5);
+            const a1y = ay - 3*Math.sin(angle - 0.5);
+            const a2x = ax - 3*Math.cos(angle + 0.5);
+            const a2y = ay - 3*Math.sin(angle + 0.5);
+            arrow.setAttribute('points', `${to.x},${to.y} ${a1x},${a1y} ${a2x},${a2y}`);
+            arrow.setAttribute('fill', 'rgba(255,255,255,0.3)');
+            svg.appendChild(arrow);
+        }
+    }
+
+    // Draw operator circles
+    for (let i = 0; i < 4; i++) {
+        const p = positions[i];
+        const isCarrier = algo.carriers.includes(i);
+
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', p.x);
+        circle.setAttribute('cy', p.y);
+        circle.setAttribute('r', isCarrier ? '7' : '6');
+        circle.setAttribute('fill', isCarrier ? opColors[i] : 'transparent');
+        circle.setAttribute('stroke', opColors[i]);
+        circle.setAttribute('stroke-width', isCarrier ? '1' : '1.5');
+        svg.appendChild(circle);
+
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', p.x);
+        text.setAttribute('y', p.y + 3);
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('fill', isCarrier ? '#000' : opColors[i]);
+        text.setAttribute('font-size', '7');
+        text.setAttribute('font-family', 'JetBrains Mono, monospace');
+        text.setAttribute('font-weight', '600');
+        text.textContent = opLabels[i];
+        svg.appendChild(text);
+    }
+
+    // Output indicator
+    for (const ci of algo.carriers) {
+        const p = positions[ci];
+        const tri = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        tri.setAttribute('points',
+            `${p.x-3},${p.y+10} ${p.x+3},${p.y+10} ${p.x},${p.y+14}`);
+        tri.setAttribute('fill', opColors[ci]);
+        tri.setAttribute('opacity', '0.6');
+        svg.appendChild(tri);
+    }
+
+    return svg;
+}
+
+function getAlgoPositions(idx) {
+    const layouts = [
+        // 0: Serial chain 4->3->2->1
+        [{x:50,y:50},{x:50,y:37},{x:50,y:24},{x:50,y:11}],
+        // 1: 3->2->1, 4->1
+        [{x:50,y:50},{x:38,y:35},{x:38,y:18},{x:62,y:35}],
+        // 2: Y-mix 4->3->1, 2->1
+        [{x:50,y:50},{x:35,y:32},{x:65,y:32},{x:65,y:14}],
+        // 3: Stack
+        [{x:50,y:50},{x:50,y:35},{x:35,y:18},{x:65,y:18}],
+        // 4: Twin pairs
+        [{x:30,y:50},{x:30,y:25},{x:70,y:50},{x:70,y:25}],
+        // 5: Hub (4 mods 1,2,3)
+        [{x:25,y:50},{x:50,y:50},{x:75,y:50},{x:50,y:20}],
+        // 6: Dual
+        [{x:30,y:50},{x:70,y:50},{x:30,y:25},{x:70,y:25}],
+        // 7: All parallel
+        [{x:20,y:40},{x:40,y:40},{x:60,y:40},{x:80,y:40}]
+    ];
+    return layouts[idx] || layouts[0];
+}
+
+// ==================== BUILD ALGORITHM GRID ====================
+
+function buildAlgoGrid() {
+    const grid = document.getElementById('algoGrid');
+    grid.innerHTML = '';
+    for (let i = 0; i < 8; i++) {
+        const card = document.createElement('div');
+        card.className = 'algo-card' + (i === currentAlgorithm ? ' active' : '');
+        card.dataset.idx = i;
+        card.appendChild(createAlgoSVG(i));
+        const label = document.createElement('div');
+        label.className = 'algo-card-label';
+        label.textContent = algorithms[i].name;
+        card.appendChild(label);
+        card.addEventListener('click', () => {
+            currentAlgorithm = i;
+            document.querySelectorAll('.algo-card').forEach(c => c.classList.remove('active'));
+            card.classList.add('active');
+        });
+        grid.appendChild(card);
+    }
+}
+
+// ==================== BUILD OPERATOR PANELS ====================
+
+function buildOperatorPanels() {
+    const row = document.getElementById('operatorsRow');
+    row.innerHTML = '';
+
+    if (currentMode === '2op') {
+        build2OpPanel(row);
+    } else {
+        build4OpPanel(row);
+    }
+}
+
+function build2OpPanel(container) {
+    const panel = document.createElement('div');
+    panel.className = 'two-op-panel';
+    panel.style.display = 'flex';
+    panel.style.flexDirection = 'row';
+    panel.style.width = '100%';
+
+    // Carrier section
+    const carrierSec = document.createElement('div');
+    carrierSec.className = 'two-op-section';
+    carrierSec.style.flex = '1';
+    carrierSec.innerHTML = `
+        <div class="two-op-title">Carrier</div>
+        ${makeSlider('carrier-ratio', 'Ratio', twoOp.carrierRatio, 0.5, 8, 0.01, 'op1')}
+    `;
+    panel.appendChild(carrierSec);
+
+    // Modulator section
+    const modSec = document.createElement('div');
+    modSec.className = 'two-op-section';
+    modSec.style.flex = '1';
+    modSec.innerHTML = `
+        <div class="two-op-title">Modulator</div>
+        ${makeSlider('mod-ratio', 'Ratio', twoOp.modRatio, 0.5, 16, 0.01, 'op2')}
+        ${makeSlider('mod-index', 'Index', twoOp.modIndex, 0, 20, 0.1, 'op2')}
+    `;
+    panel.appendChild(modSec);
+
+    // Ratio presets section
+    const ratioSec = document.createElement('div');
+    ratioSec.className = 'two-op-section';
+    ratioSec.style.flex = '1';
+    ratioSec.innerHTML = `
+        <div class="two-op-title">C:M Ratio Presets</div>
+        <div class="ratio-presets" id="ratioPresets"></div>
+    `;
+    panel.appendChild(ratioSec);
+
+    container.appendChild(panel);
+
+    // Set up ratio presets
+    const ratios = [
+        {label:'1:1', c:1, m:1}, {label:'1:2', c:1, m:2}, {label:'1:3', c:1, m:3},
+        {label:'1:4', c:1, m:4}, {label:'2:1', c:2, m:1}, {label:'3:1', c:3, m:1},
+        {label:'1:1.41', c:1, m:1.4142}, {label:'2:3', c:2, m:3}, {label:'3:4', c:3, m:4},
+        {label:'1:5', c:1, m:5}, {label:'1:7', c:1, m:7}, {label:'2:7', c:2, m:7}
+    ];
+    const rp = document.getElementById('ratioPresets');
+    ratios.forEach(r => {
+        const btn = document.createElement('button');
+        btn.className = 'ratio-btn';
+        btn.textContent = r.label;
+        if (twoOp.carrierRatio === r.c && twoOp.modRatio === r.m) btn.classList.add('active');
+        btn.addEventListener('click', () => {
+            twoOp.carrierRatio = r.c;
+            twoOp.modRatio = r.m;
+            document.querySelectorAll('.ratio-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            buildOperatorPanels();
+        });
+        rp.appendChild(btn);
+    });
+
+    // Wire sliders
+    setTimeout(() => {
+        wireSlider('carrier-ratio', v => { twoOp.carrierRatio = v; });
+        wireSlider('mod-ratio', v => { twoOp.modRatio = v; });
+        wireSlider('mod-index', v => { twoOp.modIndex = v; });
+    }, 0);
+}
+
+function build4OpPanel(container) {
+    const opColors = ['op1','op2','op3','op4'];
+    const opNames = ['OP 1','OP 2','OP 3','OP 4'];
+
+    for (let i = 0; i < 4; i++) {
+        const op = operators[i];
+        const panel = document.createElement('div');
+        panel.className = 'op-panel';
+
+        const isCarrier = algorithms[currentAlgorithm].carriers.includes(i);
+        const role = isCarrier ? 'CARRIER' : 'MOD';
+
+        panel.innerHTML = `
+            <div class="op-header">
+                <span class="op-title ${opColors[i]}">${opNames[i]} <span style="font-size:0.65rem;opacity:0.5">${role}</span></span>
+                <button class="op-toggle ${op.enabled?'active':''}" data-op="${i}"></button>
+            </div>
+            ${makeSlider(`op${i}-ratio`, 'Ratio', op.ratio, 0.25, 16, 0.01, opColors[i])}
+            ${makeSlider(`op${i}-level`, 'Level', op.level, 0, 1, 0.01, opColors[i])}
+            ${makeSlider(`op${i}-detune`, 'Detune', op.detune, -100, 100, 1, opColors[i])}
+            ${makeSlider(`op${i}-fb`, 'Feedbk', op.feedback, 0, 1, 0.01, opColors[i])}
+            <div style="margin-top:6px">
+                <div style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--text-muted);letter-spacing:0.1em;margin-bottom:4px">ENVELOPE</div>
+                ${makeSlider(`op${i}-attack`, 'Atk', op.attack, 0.001, 2, 0.001, opColors[i])}
+                ${makeSlider(`op${i}-decay`, 'Dec', op.decay, 0.01, 3, 0.01, opColors[i])}
+                ${makeSlider(`op${i}-sustain`, 'Sus', op.sustain, 0, 1, 0.01, opColors[i])}
+                ${makeSlider(`op${i}-release`, 'Rel', op.release, 0.01, 4, 0.01, opColors[i])}
+            </div>
+            <canvas class="env-display" id="envCanvas${i}" width="200" height="60"></canvas>
+        `;
+        container.appendChild(panel);
+    }
+
+    // Wire everything
+    setTimeout(() => {
+        for (let i = 0; i < 4; i++) {
+            const idx = i;
+            wireSlider(`op${i}-ratio`, v => { operators[idx].ratio = v; });
+            wireSlider(`op${i}-level`, v => { operators[idx].level = v; });
+            wireSlider(`op${i}-detune`, v => { operators[idx].detune = v; });
+            wireSlider(`op${i}-fb`, v => { operators[idx].feedback = v; });
+            wireSlider(`op${i}-attack`, v => { operators[idx].attack = v; drawEnvelope(idx); });
+            wireSlider(`op${i}-decay`, v => { operators[idx].decay = v; drawEnvelope(idx); });
+            wireSlider(`op${i}-sustain`, v => { operators[idx].sustain = v; drawEnvelope(idx); });
+            wireSlider(`op${i}-release`, v => { operators[idx].release = v; drawEnvelope(idx); });
+            drawEnvelope(i);
+        }
+
+        // Toggle buttons
+        document.querySelectorAll('.op-toggle').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const opIdx = parseInt(btn.dataset.op);
+                operators[opIdx].enabled = !operators[opIdx].enabled;
+                btn.classList.toggle('active');
+            });
+        });
+
+        // Envelope drag
+        for (let i = 0; i < 4; i++) {
+            setupEnvelopeDrag(i);
+        }
+    }, 0);
+}
+
+function makeSlider(id, label, value, min, max, step, colorClass) {
+    const displayVal = step >= 1 ? Math.round(value) : value.toFixed(step < 0.01 ? 3 : 2);
+    return `<div class="param-row">
+        <span class="param-label">${label}</span>
+        <input type="range" class="param-slider ${colorClass}" id="${id}" min="${min}" max="${max}" step="${step}" value="${value}">
+        <span class="param-value" id="${id}-val">${displayVal}</span>
+    </div>`;
+}
+
+function wireSlider(id, callback) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const valEl = document.getElementById(id + '-val');
+    el.addEventListener('input', () => {
+        const v = parseFloat(el.value);
+        callback(v);
+        if (valEl) {
+            const step = parseFloat(el.step);
+            valEl.textContent = step >= 1 ? Math.round(v) : v.toFixed(step < 0.01 ? 3 : 2);
+        }
+    });
+}
+
+// ==================== ENVELOPE DISPLAY ====================
+
+function drawEnvelope(opIdx) {
+    const canvas = document.getElementById(`envCanvas${opIdx}`);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const w = canvas.width, h = canvas.height;
+    const op = operators[opIdx];
+    const colors = ['#4a8fff','#ff7675','#55efc4','#fdcb6e'];
+
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(0, 0, w, h);
+
+    // Calculate envelope points
+    const totalTime = op.attack + op.decay + 0.3 + op.release; // 0.3s sustain hold
+    const scale = w / totalTime;
+    const pad = 4;
+
+    const points = [
+        { x: 0, y: h - pad },  // start
+        { x: op.attack * scale, y: pad },  // attack peak
+        { x: (op.attack + op.decay) * scale, y: pad + (h - 2*pad) * (1 - op.sustain) },  // decay -> sustain
+        { x: (op.attack + op.decay + 0.3) * scale, y: pad + (h - 2*pad) * (1 - op.sustain) },  // sustain hold
+        { x: w, y: h - pad }  // release end
+    ];
+
+    // Fill
+    ctx.fillStyle = colors[opIdx] + '15';
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+    ctx.lineTo(w, h - pad);
+    ctx.lineTo(0, h - pad);
+    ctx.closePath();
+    ctx.fill();
+
+    // Line
+    ctx.strokeStyle = colors[opIdx];
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = colors[opIdx];
+    ctx.shadowBlur = 4;
+    ctx.beginPath();
+    ctx.moveTo(points[0].x, points[0].y);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Breakpoints
+    for (let i = 1; i < points.length - 1; i++) {
+        ctx.fillStyle = colors[opIdx];
+        ctx.beginPath();
+        ctx.arc(points[i].x, points[i].y, 3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+function setupEnvelopeDrag(opIdx) {
+    const canvas = document.getElementById(`envCanvas${opIdx}`);
+    if (!canvas) return;
+    let dragging = false;
+    let dragPoint = -1;
+
+    canvas.addEventListener('mousedown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+        const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+        const op = operators[opIdx];
+        const totalTime = op.attack + op.decay + 0.3 + op.release;
+        const scale = canvas.width / totalTime;
+        const pad = 4;
+
+        const pts = [
+            { x: op.attack * scale, y: pad },
+            { x: (op.attack + op.decay) * scale, y: pad + (canvas.height - 2*pad) * (1 - op.sustain) },
+            { x: (op.attack + op.decay + 0.3) * scale, y: pad + (canvas.height - 2*pad) * (1 - op.sustain) }
+        ];
+
+        for (let i = 0; i < pts.length; i++) {
+            const dx = mx - pts[i].x, dy = my - pts[i].y;
+            if (Math.sqrt(dx*dx + dy*dy) < 10) {
+                dragging = true;
+                dragPoint = i;
+                break;
+            }
+        }
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const rect = canvas.getBoundingClientRect();
+        const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+        const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+        const op = operators[opIdx];
+        const totalTime = op.attack + op.decay + 0.3 + op.release;
+        const scale = canvas.width / totalTime;
+        const pad = 4;
+        const timeAtMouse = Math.max(0, mx / scale);
+
+        if (dragPoint === 0) {
+            // Attack
+            op.attack = Math.max(0.001, Math.min(2, timeAtMouse));
+            updateSliderDisplay(`op${opIdx}-attack`, op.attack);
+        } else if (dragPoint === 1) {
+            // Decay end + sustain level
+            op.decay = Math.max(0.01, Math.min(3, timeAtMouse - op.attack));
+            op.sustain = Math.max(0, Math.min(1, 1 - (my - pad) / (canvas.height - 2*pad)));
+            updateSliderDisplay(`op${opIdx}-decay`, op.decay);
+            updateSliderDisplay(`op${opIdx}-sustain`, op.sustain);
+        } else if (dragPoint === 2) {
+            // Sustain level only
+            op.sustain = Math.max(0, Math.min(1, 1 - (my - pad) / (canvas.height - 2*pad)));
+            updateSliderDisplay(`op${opIdx}-sustain`, op.sustain);
+        }
+        drawEnvelope(opIdx);
+    });
+
+    const stopDrag = () => { dragging = false; dragPoint = -1; };
+    canvas.addEventListener('mouseup', stopDrag);
+    canvas.addEventListener('mouseleave', stopDrag);
+}
+
+function updateSliderDisplay(id, value) {
+    const el = document.getElementById(id);
+    const valEl = document.getElementById(id + '-val');
+    if (el) {
+        el.value = value;
+        const step = parseFloat(el.step);
+        if (valEl) valEl.textContent = step >= 1 ? Math.round(value) : value.toFixed(step < 0.01 ? 3 : 2);
+    }
+}
+
+// ==================== KEYBOARD ====================
+
+function buildKeyboard() {
+    const kb = document.getElementById('keyboard');
+    kb.innerHTML = '';
+    // 3 octaves: C3 to B5 (MIDI 48 to 83)
+    const startNote = 48;
+    const endNote = 84;
+
+    const whiteNotes = [];
+    const blackNotes = [];
+    const isBlack = [false,true,false,true,false,false,true,false,true,false,true,false];
+
+    for (let n = startNote; n < endNote; n++) {
+        if (isBlack[n % 12]) {
+            blackNotes.push(n);
+        } else {
+            whiteNotes.push(n);
+        }
+    }
+
+    // Create white keys
+    const noteNames = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+    for (const n of whiteNotes) {
+        const key = document.createElement('div');
+        key.className = 'key-white';
+        key.dataset.note = n;
+        const octave = Math.floor(n / 12) - 1;
+        const name = noteNames[n % 12] + octave;
+        // Show label for C notes
+        if (n % 12 === 0) {
+            const lbl = document.createElement('span');
+            lbl.className = 'key-label';
+            lbl.textContent = name;
+            key.appendChild(lbl);
+        }
+        key.addEventListener('mousedown', (e) => {
+            const rect = key.getBoundingClientRect();
+            const vel = 0.3 + 0.7 * ((e.clientY - rect.top) / rect.height);
+            noteOn(n, vel);
+        });
+        key.addEventListener('mouseup', () => noteOff(n));
+        key.addEventListener('mouseleave', () => {
+            if (activeVoices[n]) noteOff(n);
+        });
+        kb.appendChild(key);
+    }
+
+    // Create black keys
+    const totalWhiteKeys = whiteNotes.length;
+    for (const n of blackNotes) {
+        // Find position relative to white keys
+        const whiteIdx = whiteNotes.filter(w => w < n).length;
+        const key = document.createElement('div');
+        key.className = 'key-black';
+        key.dataset.note = n;
+        const leftPct = ((whiteIdx - 0.35) / totalWhiteKeys) * 100;
+        key.style.left = leftPct + '%';
+        key.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            const rect = key.getBoundingClientRect();
+            const vel = 0.3 + 0.7 * ((e.clientY - rect.top) / rect.height);
+            noteOn(n, vel);
+        });
+        key.addEventListener('mouseup', (e) => { e.stopPropagation(); noteOff(n); });
+        key.addEventListener('mouseleave', () => {
+            if (activeVoices[n]) noteOff(n);
+        });
+        kb.appendChild(key);
+    }
+}
+
+function setKeyActive(midiNote, active) {
+    const keys = document.querySelectorAll(`[data-note="${midiNote}"]`);
+    keys.forEach(k => {
+        if (active) k.classList.add('active');
+        else k.classList.remove('active');
+    });
+}
+
+// ==================== COMPUTER KEYBOARD MAPPING ====================
+
+const keyMap = {
+    // Lower row: Z to M => C3 to B3
+    'z':48, 's':49, 'x':50, 'd':51, 'c':52, 'v':53, 'g':54,
+    'b':55, 'h':56, 'n':57, 'j':58, 'm':59,
+    // comma/period for C4/C#4
+    ',':60, 'l':61, '.':62, ';':63, '/':64,
+    // Upper row: Q to P => C4 to E5
+    'q':60, '2':61, 'w':62, '3':63, 'e':64, 'r':65, '5':66,
+    't':67, '6':68, 'y':69, '7':70, 'u':71,
+    'i':72, '9':73, 'o':74, '0':75, 'p':76, '[':77, '=':78, ']':79
+};
+const heldKeys = {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (keyMap[key] !== undefined && !heldKeys[key]) {
+        heldKeys[key] = true;
+        noteOn(keyMap[key], 0.7);
+        e.preventDefault();
+    }
+});
+
+document.addEventListener('keyup', (e) => {
+    const key = e.key.toLowerCase();
+    if (keyMap[key] !== undefined && heldKeys[key]) {
+        heldKeys[key] = false;
+        noteOff(keyMap[key]);
+        e.preventDefault();
+    }
+});
+
+// ==================== PRESETS ====================
+
+const presets = [
+    {
+        name: 'Electric Piano',
+        mode: '4op', algo: 4,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:0, feedback:0, attack:0.005, decay:1.5, sustain:0.2, release:0.5 },
+            { enabled:true, ratio:1, level:0.7, detune:0, feedback:0, attack:0.005, decay:1.0, sustain:0.1, release:0.3 },
+            { enabled:true, ratio:1, level:0.9, detune:7, feedback:0, attack:0.005, decay:1.5, sustain:0.2, release:0.5 },
+            { enabled:true, ratio:14, level:0.25, detune:0, feedback:0, attack:0.001, decay:0.08, sustain:0, release:0.05 }
+        ]
+    },
+    {
+        name: 'FM Brass',
+        mode: '4op', algo: 0,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:0, feedback:0, attack:0.08, decay:0.3, sustain:0.8, release:0.2 },
+            { enabled:true, ratio:1, level:0.9, detune:0, feedback:0, attack:0.06, decay:0.4, sustain:0.7, release:0.3 },
+            { enabled:true, ratio:1, level:0.5, detune:0, feedback:0, attack:0.05, decay:0.5, sustain:0.5, release:0.4 },
+            { enabled:true, ratio:1, level:0.3, detune:0, feedback:0.3, attack:0.04, decay:0.6, sustain:0.4, release:0.5 }
+        ]
+    },
+    {
+        name: 'Bell',
+        mode: '2op',
+        twoOp: { carrierRatio:1, modRatio:3.5, modIndex:8 }
+    },
+    {
+        name: 'Tubular Bell',
+        mode: '4op', algo: 4,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:0, feedback:0, attack:0.001, decay:3.0, sustain:0, release:1.0 },
+            { enabled:true, ratio:3.5, level:0.8, detune:0, feedback:0, attack:0.001, decay:2.5, sustain:0, release:0.8 },
+            { enabled:true, ratio:1.002, level:0.9, detune:0, feedback:0, attack:0.001, decay:3.0, sustain:0, release:1.0 },
+            { enabled:true, ratio:7.01, level:0.4, detune:0, feedback:0, attack:0.001, decay:1.0, sustain:0, release:0.5 }
+        ]
+    },
+    {
+        name: 'FM Bass',
+        mode: '2op',
+        twoOp: { carrierRatio:1, modRatio:1, modIndex:4 }
+    },
+    {
+        name: 'Slap Bass',
+        mode: '4op', algo: 0,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:0, feedback:0, attack:0.003, decay:0.4, sustain:0.15, release:0.15 },
+            { enabled:true, ratio:1, level:0.9, detune:0, feedback:0, attack:0.001, decay:0.15, sustain:0, release:0.1 },
+            { enabled:true, ratio:3, level:0.5, detune:0, feedback:0, attack:0.001, decay:0.1, sustain:0, release:0.08 },
+            { enabled:true, ratio:1, level:0.2, detune:0, feedback:0.5, attack:0.001, decay:0.2, sustain:0, release:0.1 }
+        ]
+    },
+    {
+        name: 'Organ',
+        mode: '4op', algo: 7,
+        ops: [
+            { enabled:true, ratio:0.5, level:0.8, detune:0, feedback:0, attack:0.01, decay:0.1, sustain:1.0, release:0.08 },
+            { enabled:true, ratio:1, level:1.0, detune:0, feedback:0, attack:0.01, decay:0.1, sustain:1.0, release:0.08 },
+            { enabled:true, ratio:2, level:0.6, detune:0, feedback:0, attack:0.01, decay:0.1, sustain:1.0, release:0.08 },
+            { enabled:true, ratio:4, level:0.3, detune:0, feedback:0, attack:0.01, decay:0.1, sustain:1.0, release:0.08 }
+        ]
+    },
+    {
+        name: 'Strings Pad',
+        mode: '4op', algo: 4,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:3, feedback:0, attack:0.5, decay:0.5, sustain:0.9, release:0.8 },
+            { enabled:true, ratio:2, level:0.3, detune:0, feedback:0, attack:0.6, decay:0.6, sustain:0.7, release:0.9 },
+            { enabled:true, ratio:1, level:0.9, detune:-3, feedback:0, attack:0.5, decay:0.5, sustain:0.9, release:0.8 },
+            { enabled:true, ratio:3, level:0.2, detune:0, feedback:0, attack:0.7, decay:0.7, sustain:0.6, release:1.0 }
+        ]
+    },
+    {
+        name: 'Marimba',
+        mode: '4op', algo: 0,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:0, feedback:0, attack:0.001, decay:0.8, sustain:0, release:0.3 },
+            { enabled:true, ratio:4, level:0.6, detune:0, feedback:0, attack:0.001, decay:0.3, sustain:0, release:0.2 },
+            { enabled:true, ratio:10, level:0.15, detune:0, feedback:0, attack:0.001, decay:0.05, sustain:0, release:0.03 },
+            { enabled:true, ratio:1, level:0.05, detune:0, feedback:0.1, attack:0.001, decay:0.5, sustain:0, release:0.2 }
+        ]
+    },
+    {
+        name: 'Vibraphone',
+        mode: '4op', algo: 4,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:0, feedback:0, attack:0.001, decay:2.0, sustain:0.1, release:0.6 },
+            { enabled:true, ratio:3.99, level:0.4, detune:0, feedback:0, attack:0.001, decay:1.5, sustain:0, release:0.4 },
+            { enabled:true, ratio:1.002, level:0.8, detune:0, feedback:0, attack:0.001, decay:2.0, sustain:0.1, release:0.6 },
+            { enabled:true, ratio:7.98, level:0.2, detune:0, feedback:0, attack:0.001, decay:0.5, sustain:0, release:0.2 }
+        ]
+    },
+    {
+        name: 'Clavinet',
+        mode: '4op', algo: 0,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:0, feedback:0, attack:0.001, decay:0.6, sustain:0.1, release:0.1 },
+            { enabled:true, ratio:2, level:0.8, detune:0, feedback:0, attack:0.001, decay:0.3, sustain:0, release:0.08 },
+            { enabled:true, ratio:3, level:0.5, detune:0, feedback:0, attack:0.001, decay:0.15, sustain:0, release:0.05 },
+            { enabled:true, ratio:5, level:0.3, detune:0, feedback:0, attack:0.001, decay:0.08, sustain:0, release:0.03 }
+        ]
+    },
+    {
+        name: 'Harmonica',
+        mode: '4op', algo: 5,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:0, feedback:0, attack:0.05, decay:0.2, sustain:0.8, release:0.15 },
+            { enabled:true, ratio:2, level:0.8, detune:0, feedback:0, attack:0.05, decay:0.2, sustain:0.7, release:0.15 },
+            { enabled:true, ratio:3, level:0.5, detune:0, feedback:0, attack:0.05, decay:0.3, sustain:0.5, release:0.2 },
+            { enabled:true, ratio:1, level:0.3, detune:0, feedback:0.15, attack:0.04, decay:0.3, sustain:0.4, release:0.2 }
+        ]
+    },
+    {
+        name: 'Synth Lead',
+        mode: '4op', algo: 0,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:0, feedback:0, attack:0.01, decay:0.3, sustain:0.7, release:0.2 },
+            { enabled:true, ratio:1, level:0.9, detune:0, feedback:0, attack:0.01, decay:0.4, sustain:0.6, release:0.3 },
+            { enabled:true, ratio:1, level:0.4, detune:0, feedback:0, attack:0.01, decay:0.5, sustain:0.5, release:0.4 },
+            { enabled:true, ratio:1, level:0.2, detune:0, feedback:0.4, attack:0.01, decay:0.6, sustain:0.3, release:0.5 }
+        ]
+    },
+    {
+        name: 'Choir / Voice',
+        mode: '4op', algo: 5,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:2, feedback:0, attack:0.15, decay:0.3, sustain:0.85, release:0.4 },
+            { enabled:true, ratio:1.002, level:0.9, detune:-2, feedback:0, attack:0.15, decay:0.3, sustain:0.85, release:0.4 },
+            { enabled:true, ratio:3, level:0.5, detune:0, feedback:0, attack:0.2, decay:0.4, sustain:0.6, release:0.5 },
+            { enabled:true, ratio:1, level:0.15, detune:0, feedback:0.2, attack:0.1, decay:0.5, sustain:0.5, release:0.4 }
+        ]
+    },
+    {
+        name: 'Kalimba',
+        mode: '2op',
+        twoOp: { carrierRatio:1, modRatio:5, modIndex:2 }
+    },
+    {
+        name: 'Steel Drum',
+        mode: '4op', algo: 2,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:0, feedback:0, attack:0.001, decay:1.2, sustain:0.05, release:0.4 },
+            { enabled:true, ratio:2.4, level:0.7, detune:0, feedback:0, attack:0.001, decay:0.8, sustain:0, release:0.3 },
+            { enabled:true, ratio:4.2, level:0.4, detune:0, feedback:0, attack:0.001, decay:0.4, sustain:0, release:0.2 },
+            { enabled:true, ratio:6.7, level:0.3, detune:0, feedback:0, attack:0.001, decay:0.2, sustain:0, release:0.1 }
+        ]
+    },
+    {
+        name: 'Glockenspiel',
+        mode: '4op', algo: 4,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:0, feedback:0, attack:0.001, decay:2.5, sustain:0, release:0.8 },
+            { enabled:true, ratio:3.5, level:0.5, detune:0, feedback:0, attack:0.001, decay:1.5, sustain:0, release:0.5 },
+            { enabled:true, ratio:1.001, level:0.7, detune:0, feedback:0, attack:0.001, decay:2.5, sustain:0, release:0.8 },
+            { enabled:true, ratio:7, level:0.3, detune:0, feedback:0, attack:0.001, decay:0.8, sustain:0, release:0.3 }
+        ]
+    },
+    {
+        name: 'Koto',
+        mode: '4op', algo: 0,
+        ops: [
+            { enabled:true, ratio:1, level:1, detune:0, feedback:0, attack:0.001, decay:1.5, sustain:0.05, release:0.5 },
+            { enabled:true, ratio:2, level:0.7, detune:0, feedback:0, attack:0.001, decay:0.5, sustain:0, release:0.3 },
+            { enabled:true, ratio:5, level:0.3, detune:0, feedback:0, attack:0.001, decay:0.15, sustain:0, release:0.1 },
+            { enabled:true, ratio:1, level:0.1, detune:0, feedback:0.15, attack:0.001, decay:1.0, sustain:0, release:0.3 }
+        ]
+    },
+    {
+        name: 'Pluck',
+        mode: '2op',
+        twoOp: { carrierRatio:1, modRatio:2, modIndex:6 }
+    },
+    {
+        name: 'Wobble Bass',
+        mode: '4op', algo: 0,
+        ops: [
+            { enabled:true, ratio:0.5, level:1, detune:0, feedback:0, attack:0.01, decay:0.4, sustain:0.6, release:0.2 },
+            { enabled:true, ratio:1, level:0.9, detune:0, feedback:0, attack:0.01, decay:0.3, sustain:0.5, release:0.15 },
+            { enabled:true, ratio:2, level:0.6, detune:0, feedback:0, attack:0.005, decay:0.2, sustain:0.3, release:0.1 },
+            { enabled:true, ratio:0.5, level:0.2, detune:0, feedback:0.5, attack:0.01, decay:0.5, sustain:0.4, release:0.2 }
+        ]
+    },
+    {
+        name: 'Crystal',
+        mode: '2op',
+        twoOp: { carrierRatio:1, modRatio:1.4142, modIndex:10 }
+    },
+    {
+        name: 'Metallic',
+        mode: '2op',
+        twoOp: { carrierRatio:1, modRatio:7, modIndex:5 }
+    }
+];
+
+function buildPresetSelector() {
+    const sel = document.getElementById('presetSelect');
+    sel.innerHTML = '<option value="">-- Select Preset --</option>';
+
+    // Group by mode
+    const twoOpPresets = presets.filter(p => p.mode === '2op');
+    const fourOpPresets = presets.filter(p => p.mode === '4op');
+
+    const g2 = document.createElement('optgroup');
+    g2.label = '2-Operator';
+    twoOpPresets.forEach((p, i) => {
+        const idx = presets.indexOf(p);
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = p.name;
+        g2.appendChild(opt);
+    });
+    sel.appendChild(g2);
+
+    const g4 = document.createElement('optgroup');
+    g4.label = '4-Operator';
+    fourOpPresets.forEach((p, i) => {
+        const idx = presets.indexOf(p);
+        const opt = document.createElement('option');
+        opt.value = idx;
+        opt.textContent = p.name;
+        g4.appendChild(opt);
+    });
+    sel.appendChild(g4);
+
+    sel.addEventListener('change', () => {
+        if (sel.value === '') return;
+        loadPreset(parseInt(sel.value));
+    });
+}
+
+function loadPreset(idx) {
+    const p = presets[idx];
+    if (!p) return;
+
+    if (p.mode === '2op') {
+        twoOp.carrierRatio = p.twoOp.carrierRatio;
+        twoOp.modRatio = p.twoOp.modRatio;
+        twoOp.modIndex = p.twoOp.modIndex;
+        setMode('2op');
+    } else {
+        currentAlgorithm = p.algo;
+        for (let i = 0; i < 4; i++) {
+            Object.assign(operators[i], p.ops[i]);
+            operators[i].fixed = false;
+            operators[i].fixedFreq = 440;
+        }
+        setMode('4op');
+        buildAlgoGrid();
+    }
+    buildOperatorPanels();
+}
+
+// ==================== MODE SWITCHING ====================
+
+function setMode(mode) {
+    currentMode = mode;
+    document.getElementById('btn2op').classList.toggle('active', mode === '2op');
+    document.getElementById('btn4op').classList.toggle('active', mode === '4op');
+    document.getElementById('algoPanel').classList.toggle('hidden', mode === '2op');
+    buildOperatorPanels();
+}
+
+// ==================== MASTER VOLUME ====================
+
+document.getElementById('masterVol').addEventListener('input', (e) => {
+    if (masterGain) {
+        masterGain.gain.value = e.target.value / 100;
+    }
+});
+
+// ==================== INIT ====================
+
+function init() {
+    buildAlgoGrid();
+    buildOperatorPanels();
+    buildKeyboard();
+    buildPresetSelector();
+
+    // Handle window resize for keyboard
+    window.addEventListener('resize', () => {
+        buildKeyboard();
+    });
+
+    // Click anywhere to init audio
+    document.addEventListener('click', () => initAudio(), { once: true });
+}
+
+init();
+</script>
+</body>
+</html>
