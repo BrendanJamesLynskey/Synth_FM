@@ -111,21 +111,24 @@
         .main {
             display:grid;
             grid-template-columns:1fr;
-            grid-template-rows:auto 1fr auto;
+            grid-template-rows:180px 1fr 120px;
             height:calc(100vh - 45px);
+            overflow:hidden;
         }
 
         /* Top row: vis + algorithm */
         .top-row {
             display:grid;
             grid-template-columns:1fr 1fr 240px;
-            height:200px;
+            min-height:0;
             border-bottom:1px solid var(--panel-border);
         }
         .vis-panel {
             position:relative;
             background:#08080e;
             border-right:1px solid var(--panel-border);
+            min-height:0;
+            overflow:hidden;
         }
         .vis-panel canvas { width:100%; height:100%; display:block; }
         .vis-label {
@@ -175,6 +178,8 @@
         .operators-row {
             display:flex;
             overflow-x:auto;
+            overflow-y:auto;
+            min-height:0;
             background:var(--panel);
             border-bottom:1px solid var(--panel-border);
         }
@@ -257,6 +262,8 @@
         .two-op-panel {
             display:flex; flex-direction:column;
             padding:16px; gap:12px;
+            overflow-y:auto;
+            min-height:0;
         }
         .two-op-section {
             background:rgba(74,143,255,0.04);
@@ -285,7 +292,7 @@
 
         /* Keyboard */
         .keyboard-area {
-            height:120px;
+            min-height:0;
             background:#0c0c14;
             border-top:3px solid transparent;
             border-image:linear-gradient(90deg, #1a1008, #3d2b14, #5a3d1a, #3d2b14, #1a1008) 1;
